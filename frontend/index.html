@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MasterMalverde | Iniciar sesión</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0f172a;--card:#111827;--ink:#e5e7eb;--muted:#9ca3af;--acc:#f59e0b}
+  *{box-sizing:border-box}
+  body{margin:0; font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial; background:var(--bg); color:var(--ink); display:grid; place-items:center; min-height:100vh}
+  .card{background:var(--card); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:20px; width:100%; max-width:420px}
+  input,select{width:100%; padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:#0b1226; color:var(--ink)}
+  button{width:100%; padding:12px; border-radius:10px; border:0; cursor:pointer; font-weight:700; background:var(--acc); color:#111827}
+  .row{display:grid; gap:10px; margin:10px 0}
+  .tabs{display:flex; gap:8px; margin-bottom:12px}
+  .tabs button{flex:1; background:#1f2937; color:#cbd5e1}
+  .tabs button.active{background:var(--acc); color:#111827}
+  .muted{color:var(--muted); font-size:12px; text-align:center; min-height:16px}
+  .brand{display:flex; align-items:center; gap:10px; margin-bottom:6px}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <div style="width:32px; height:32px; border-radius:8px; background:repeating-linear-gradient(135deg, var(--acc), var(--acc) 10px, #1f1f1f 10px, #1f1f1f 20px)"></div>
+      <h1 style="margin:0; font-size:18px">MasterMalverde (M.Malv)</h1>
+    </div>
+
+    <div class="tabs">
+      <button id="tabLogin" class="active" type="button">Iniciar sesión</button>
+      <button id="tabRegister" type="button">Registrarse</button>
+    </div>
+
+    <!-- Login -->
+    <form id="loginForm" class="row">
+      <input id="loginEmail" name="email" type="email" placeholder="Email" value="admin@mmalv.cl" required autocomplete="username">
+      <input id="loginPass" name="password" type="password" placeholder="Contraseña" value="12345" required autocomplete="current-password">
+      <button id="btnLogin" type="submit">Entrar</button>
+    </form>
+
+    <!-- Register -->
+    <form id="registerForm" class="row" style="display:none">
+      <input id="regName" name="name" placeholder="Nombre" required>
+      <input id="regEmail" name="email" type="email" placeholder="Email" required autocomplete="email">
+      <input id="regPass" name="password" type="password" placeholder="Contraseña" required autocomplete="new-password" minlength="4">
+      <select id="regRole" name="role">
+        <option value="client">Cliente</option>
+        <option value="worker">Trabajador</option>
+      </select>
+      <button id="btnRegister" type="submit">Crear cuenta</button>
+    </form>
+
+    <div id="msg" class="muted"></div>
+  </div>
+
+<script src="./api.js"></script>
+<script>
+(function(){
+  const $ = (id)=>document.getElementById(id);
+  const msg = (t)=> {$('msg').textContent = t || '';};
+
+  // Si ya hay token, intenta cargar /api/me y redirige según rol
+  (async function autoRedirect(){
+    const token = API.getToken?.();
+    if(!token) return;
+    try{
+      const me = await API.get('/api/me');
+      const role = me?.user?.role;
+      if(role === 'admin') location.href = 'admin.html';
+      else location.href = 'app.html';
+    }catch{ /* token inválido, sigue normal */ }
+  })();
+
+  // Tabs
+  $('tabLogin').onclick = ()=>{
+    $('loginForm').style.display='grid';
+    $('registerForm').style.display='none';
+    $('tabLogin').classList.add('active');
+    $('tabRegister').classList.remove('active');
+    $('loginEmail').focus();
+    msg('');
+  };
+  $('tabRegister').onclick = ()=>{
+    $('loginForm').style.display='none';
+    $('registerForm').style.display='grid';
+    $('tabRegister').classList.add('active');
+    $('tabLogin').classList.remove('active');
+    $('regName').focus();
+    msg('');
+  };
+
+  // Login
+  $('loginForm').addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const btn = $('btnLogin');
+    btn.disabled = true; btn.textContent = 'Entrando...';
+    msg('');
+    try{
+      const email = $('loginEmail').value.trim();
+      const password = $('loginPass').value;
+      const {token, user} = await API.post('/api/auth/login', {email, password});
+      API.setToken(token);
+      window.location.href = user.role==='admin' ? 'admin.html' : 'app.html';
+    }catch(e){
+      msg(e?.error || 'Error al iniciar sesión');
+    }finally{
+      btn.disabled = false; btn.textContent = 'Entrar';
+    }
+  });
+
+  // Registro
+  $('registerForm').addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const btn = $('btnRegister');
+    btn.disabled = true; btn.textContent = 'Creando...';
+    msg('');
+    try{
+      const payload = {
+        name: $('regName').value.trim(),
+        email: $('regEmail').value.trim(),
+        password: $('regPass').value,
+        role: $('regRole').value
+      };
+      if(!payload.name || !payload.email || !payload.password){
+        throw new Error('Completa todos los campos.');
+      }
+      const {token} = await API.post('/api/auth/register', payload);
+      API.setToken(token);
+      window.location.href = 'app.html';
+    }catch(e){
+      msg(e?.error || e?.message || 'Error al registrar');
+    }finally{
+      btn.disabled = false; btn.textContent = 'Crear cuenta';
+    }
+  });
+})();
+</script>
+</body>
+</html>
